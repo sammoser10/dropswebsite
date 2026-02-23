@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drops — Wine Bar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #0a0a0a;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      cursor: default;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Wine stain trails left behind */
+    .wine-stain {
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      animation: stainFade 4s ease-out forwards;
+    }
+
+    @keyframes stainFade {
+      0% { opacity: 0.15; transform: scale(0.8); }
+      20% { opacity: 0.1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.1); }
+    }
+
+    /* The bouncing logo container */
+    #bouncer {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      transition: none;
+      will-change: transform;
+    }
+
+    /* Wine drop SVG icon */
+    .wine-drop {
+      width: 60px;
+      height: 80px;
+      filter: drop-shadow(0 0 20px var(--glow-color, rgba(128, 0, 32, 0.6)));
+      transition: filter 0.5s ease;
+    }
+
+    .wine-drop path {
+      transition: fill 0.5s ease;
+    }
+
+    /* Logo text */
+    .logo-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 48px;
+      font-weight: 700;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      transition: color 0.5s ease;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .subtitle {
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 300;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      transition: color 0.5s ease;
+      opacity: 0.7;
+      user-select: none;
+    }
+
+    /* Corner info */
+    .corner-info {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 300;
+      letter-spacing: 3px;
+      color: rgba(255, 255, 255, 0.2);
+      text-transform: uppercase;
+      user-select: none;
+      text-align: center;
+    }
+
+    /* Splash effect on bounce */
+    .splash {
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .splash-drop {
+      position: absolute;
+      border-radius: 50%;
+      animation: splashAnim 0.8s ease-out forwards;
+    }
+
+    @keyframes splashAnim {
+      0% { opacity: 0.8; transform: translate(0, 0) scale(1); }
+      100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0.2); }
+    }
+
+    /* Subtle background wine texture */
+    .bg-grain {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.03;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grain"></div>
+
+  <div id="bouncer">
+    <svg class="wine-drop" viewBox="0 0 60 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path id="drop-path" d="M30 4 C30 4, 4 38, 4 52 C4 66.4, 15.6 76, 30 76 C44.4 76, 56 66.4, 56 52 C56 38, 30 4, 30 4Z" fill="#722F37"/>
+      <ellipse cx="20" cy="48" rx="6" ry="8" fill="rgba(255,255,255,0.08)" transform="rotate(-15, 20, 48)"/>
+    </svg>
+    <div class="logo-text" id="logo-text">Drops</div>
+    <div class="subtitle" id="subtitle">Wine Bar</div>
+  </div>
+
+  <div class="corner-info">Coming Soon</div>
+
+  <canvas id="trail-canvas"></canvas>
+
+  <script>
+    const bouncer = document.getElementById('bouncer');
+    const dropPath = document.getElementById('drop-path');
+    const logoText = document.getElementById('logo-text');
+    const subtitleEl = document.getElementById('subtitle');
+    const canvas = document.getElementById('trail-canvas');
+    const ctx = canvas.getContext('2d');
+
+    canvas.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;';
+    bouncer.style.zIndex = '1';
+
+    // Wine-inspired color palette
+    const wineColors = [
+      { name: 'Merlot',       fill: '#722F37', text: '#D4A0A7', glow: 'rgba(114,47,55,0.6)' },
+      { name: 'Cabernet',     fill: '#4A0E1B', text: '#C4727E', glow: 'rgba(74,14,27,0.6)' },
+      { name: 'Rosé',         fill: '#E8A0B4', text: '#FDE4EC', glow: 'rgba(232,160,180,0.5)' },
+      { name: 'Champagne',    fill: '#F7E7CE', text: '#FFF8EE', glow: 'rgba(247,231,206,0.5)' },
+      { name: 'Pinot Noir',   fill: '#5C1A2A', text: '#C9808E', glow: 'rgba(92,26,42,0.6)' },
+      { name: 'Chardonnay',   fill: '#D4B86A', text: '#F5ECC8', glow: 'rgba(212,184,106,0.5)' },
+      { name: 'Sangiovese',   fill: '#8B1A2B', text: '#E0A0AC', glow: 'rgba(139,26,43,0.6)' },
+      { name: 'Sauvignon',    fill: '#C8D96F', text: '#F0F5C8', glow: 'rgba(200,217,111,0.4)' },
+    ];
+
+    let currentColorIndex = 0;
+    let canvasW, canvasH;
+    let bouncerW, bouncerH;
+    let x, y, vx, vy;
+    let lastTime = 0;
+    let initialized = false;
+
+    // Trail points for wine trail effect
+    const trail = [];
+    const MAX_TRAIL = 40;
+
+    function resize() {
+      canvasW = window.innerWidth;
+      canvasH = window.innerHeight;
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+
+      const rect = bouncer.getBoundingClientRect();
+      bouncerW = rect.width;
+      bouncerH = rect.height;
+
+      if (!initialized) {
+        x = (canvasW - bouncerW) / 2;
+        y = (canvasH - bouncerH) / 2;
+        // Speed in pixels per second
+        const speed = 120;
+        const angle = Math.random() * Math.PI * 2;
+        vx = Math.cos(angle) * speed;
+        vy = Math.sin(angle) * speed;
+        // Ensure we have meaningful velocity in both axes
+        if (Math.abs(vx) < 40) vx = vx > 0 ? 80 : -80;
+        if (Math.abs(vy) < 40) vy = vy > 0 ? 80 : -80;
+        applyColor(wineColors[currentColorIndex]);
+        initialized = true;
+      }
+    }
+
+    function applyColor(color) {
+      dropPath.setAttribute('fill', color.fill);
+      logoText.style.color = color.text;
+      subtitleEl.style.color = color.text;
+      bouncer.style.setProperty('--glow-color', color.glow);
+      document.querySelector('.wine-drop').style.filter = `drop-shadow(0 0 25px ${color.glow})`;
+    }
+
+    function changeColor() {
+      let newIndex;
+      do {
+        newIndex = Math.floor(Math.random() * wineColors.length);
+      } while (newIndex === currentColorIndex);
+      currentColorIndex = newIndex;
+      applyColor(wineColors[currentColorIndex]);
+    }
+
+    function createSplash(bx, by, side) {
+      const color = wineColors[currentColorIndex];
+      const splash = document.createElement('div');
+      splash.className = 'splash';
+
+      // Position splash at bounce point
+      let sx = bx, sy = by;
+      if (side === 'left') sx = 0;
+      else if (side === 'right') sx = canvasW;
+      else if (side === 'top') sy = 0;
+      else if (side === 'bottom') sy = canvasH;
+
+      splash.style.left = sx + 'px';
+      splash.style.top = sy + 'px';
+
+      const dropCount = 5 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < dropCount; i++) {
+        const drop = document.createElement('div');
+        drop.className = 'splash-drop';
+        const size = 3 + Math.random() * 6;
+        drop.style.width = size + 'px';
+        drop.style.height = size + 'px';
+        drop.style.background = color.fill;
+
+        // Direction of splash based on which wall was hit
+        let tx, ty;
+        const dist = 20 + Math.random() * 40;
+        if (side === 'left') { tx = dist; ty = (Math.random() - 0.5) * dist * 2; }
+        else if (side === 'right') { tx = -dist; ty = (Math.random() - 0.5) * dist * 2; }
+        else if (side === 'top') { tx = (Math.random() - 0.5) * dist * 2; ty = dist; }
+        else { tx = (Math.random() - 0.5) * dist * 2; ty = -dist; }
+
+        drop.style.setProperty('--tx', tx + 'px');
+        drop.style.setProperty('--ty', ty + 'px');
+        drop.style.left = (Math.random() - 0.5) * 10 + 'px';
+        drop.style.top = (Math.random() - 0.5) * 10 + 'px';
+        splash.appendChild(drop);
+      }
+
+      document.body.appendChild(splash);
+      setTimeout(() => splash.remove(), 1000);
+    }
+
+    function createWineStain(sx, sy) {
+      const color = wineColors[currentColorIndex];
+      const stain = document.createElement('div');
+      stain.className = 'wine-stain';
+      const size = 30 + Math.random() * 50;
+      stain.style.width = size + 'px';
+      stain.style.height = size + 'px';
+      stain.style.left = (sx - size / 2) + 'px';
+      stain.style.top = (sy - size / 2) + 'px';
+      stain.style.background = `radial-gradient(ellipse at center, ${color.fill} 0%, transparent 70%)`;
+      document.body.appendChild(stain);
+      setTimeout(() => stain.remove(), 4500);
+    }
+
+    function drawTrail() {
+      ctx.clearRect(0, 0, canvasW, canvasH);
+
+      if (trail.length < 2) return;
+
+      for (let i = 1; i < trail.length; i++) {
+        const t = i / trail.length;
+        const p0 = trail[i - 1];
+        const p1 = trail[i];
+
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.strokeStyle = `rgba(${hexToRgb(p1.color)}, ${t * 0.12})`;
+        ctx.lineWidth = t * 3;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
+
+    function hexToRgb(hex) {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `${r},${g},${b}`;
+    }
+
+    function update(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+      lastTime = timestamp;
+
+      x += vx * dt;
+      y += vy * dt;
+
+      let bounced = false;
+      let side = '';
+
+      if (x <= 0) {
+        x = 0;
+        vx = Math.abs(vx);
+        bounced = true;
+        side = 'left';
+      } else if (x + bouncerW >= canvasW) {
+        x = canvasW - bouncerW;
+        vx = -Math.abs(vx);
+        bounced = true;
+        side = 'right';
+      }
+
+      if (y <= 0) {
+        y = 0;
+        vy = Math.abs(vy);
+        bounced = true;
+        side = 'top';
+      } else if (y + bouncerH >= canvasH) {
+        y = canvasH - bouncerH;
+        vy = -Math.abs(vy);
+        bounced = true;
+        side = 'bottom';
+      }
+
+      if (bounced) {
+        changeColor();
+        const cx = x + bouncerW / 2;
+        const cy = y + bouncerH / 2;
+        createSplash(cx, cy, side);
+        createWineStain(cx, cy);
+      }
+
+      bouncer.style.transform = `translate(${x}px, ${y}px)`;
+
+      // Trail tracking
+      const cx = x + bouncerW / 2;
+      const cy = y + bouncerH / 2;
+      trail.push({ x: cx, y: cy, color: wineColors[currentColorIndex].fill });
+      if (trail.length > MAX_TRAIL) trail.shift();
+
+      drawTrail();
+      requestAnimationFrame(update);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>
