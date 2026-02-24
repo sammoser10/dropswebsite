@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Drops — Wine Bar</title>
+  <title>drops nyc</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Inter:wght@300;400&display=swap" rel="stylesheet">
   <style>
     * {
       margin: 0;
@@ -83,24 +83,24 @@
 
     /* Logo text */
     .logo-text {
-      font-family: 'Playfair Display', serif;
-      font-size: 52px;
+      font-family: 'Cabin Sketch', cursive;
+      font-size: 58px;
       font-weight: 700;
-      letter-spacing: 8px;
-      text-transform: uppercase;
+      letter-spacing: 6px;
+      text-transform: lowercase;
       transition: color 0.6s ease, text-shadow 0.6s ease;
       white-space: nowrap;
       user-select: none;
     }
 
     .subtitle {
-      font-family: 'Inter', sans-serif;
-      font-size: 12px;
-      font-weight: 300;
-      letter-spacing: 10px;
-      text-transform: uppercase;
+      font-family: 'Cabin Sketch', cursive;
+      font-size: 18px;
+      font-weight: 400;
+      letter-spacing: 12px;
+      text-transform: lowercase;
       transition: color 0.6s ease;
-      opacity: 0.6;
+      opacity: 0.5;
       user-select: none;
     }
 
@@ -154,6 +154,32 @@
       100% { transform: translateY(var(--p-drift)) scale(0.5); opacity: 0; }
     }
 
+    /* Floating wine elements */
+    .floating-element {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      animation: floatDrift linear infinite;
+    }
+
+    .floating-element svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    @keyframes floatDrift {
+      0% {
+        transform: translate(0, 0) rotate(var(--rot-start));
+        opacity: 0;
+      }
+      8% { opacity: var(--el-opacity); }
+      92% { opacity: var(--el-opacity); }
+      100% {
+        transform: translate(var(--drift-x), var(--drift-y)) rotate(var(--rot-end));
+        opacity: 0;
+      }
+    }
+
     /* Subtle background grain texture */
     .bg-grain {
       position: fixed;
@@ -192,8 +218,8 @@
       <!-- Tiny specular -->
       <circle cx="22" cy="38" r="3" fill="rgba(255,255,255,0.12)"/>
     </svg>
-    <div class="logo-text" id="logo-text">Drops</div>
-    <div class="subtitle" id="subtitle">Wine Bar</div>
+    <div class="logo-text" id="logo-text">drops nyc</div>
+    <div class="subtitle" id="subtitle">wine bar</div>
   </div>
 
   <div class="corner-info">Coming Soon</div>
@@ -241,6 +267,70 @@
     // Trail
     const trail = [];
     const MAX_TRAIL = 60;
+
+    // ─── Floating wine elements (zalto glasses, bottles, corks) ──
+    const floatingShapes = {
+      zaltoGlass: (color) => `
+        <svg viewBox="0 0 40 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="20" cy="6" rx="14" ry="5" stroke="${color}" stroke-width="1" fill="none" opacity="0.6"/>
+          <path d="M6 6 Q8 30 20 35 Q32 30 34 6" stroke="${color}" stroke-width="1" fill="none" opacity="0.5"/>
+          <line x1="20" y1="35" x2="20" y2="72" stroke="${color}" stroke-width="1" opacity="0.5"/>
+          <ellipse cx="20" cy="75" rx="10" ry="3" stroke="${color}" stroke-width="1" fill="none" opacity="0.4"/>
+        </svg>`,
+      wineBottle: (color) => `
+        <svg viewBox="0 0 30 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="11" y="2" width="8" height="12" rx="2" stroke="${color}" stroke-width="1" fill="none" opacity="0.5"/>
+          <path d="M11 14 Q9 24 9 32 L9 82 Q9 86 15 86 Q21 86 21 82 L21 32 Q21 24 19 14" stroke="${color}" stroke-width="1" fill="none" opacity="0.4"/>
+          <line x1="9" y1="50" x2="21" y2="50" stroke="${color}" stroke-width="0.5" opacity="0.3"/>
+          <rect x="10" y="44" width="10" height="14" rx="1" stroke="${color}" stroke-width="0.5" fill="none" opacity="0.25"/>
+        </svg>`,
+      cork: (color) => `
+        <svg viewBox="0 0 24 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M7 4 Q6 2 8 1 L16 1 Q18 2 17 4 L19 36 Q19 39 15 39 L9 39 Q5 39 5 36 Z" stroke="${color}" stroke-width="1" fill="none" opacity="0.45"/>
+          <line x1="8" y1="12" x2="16" y2="12" stroke="${color}" stroke-width="0.5" opacity="0.25"/>
+          <line x1="7" y1="20" x2="17" y2="20" stroke="${color}" stroke-width="0.5" opacity="0.25"/>
+          <line x1="7" y1="28" x2="17" y2="28" stroke="${color}" stroke-width="0.5" opacity="0.25"/>
+        </svg>`
+    };
+
+    const shapeKeys = Object.keys(floatingShapes);
+
+    function spawnFloatingElement() {
+      const el = document.createElement('div');
+      el.className = 'floating-element';
+      const color = wineColors[Math.floor(Math.random() * wineColors.length)];
+      const shapeKey = shapeKeys[Math.floor(Math.random() * shapeKeys.length)];
+      const size = shapeKey === 'cork' ? 20 + Math.random() * 16 : 30 + Math.random() * 28;
+      const dur = 18 + Math.random() * 22;
+      const driftX = (Math.random() - 0.5) * 120;
+      const driftY = -(40 + Math.random() * 100);
+      const rotStart = (Math.random() - 0.5) * 30;
+      const rotEnd = rotStart + (Math.random() - 0.5) * 40;
+      const opacity = 0.08 + Math.random() * 0.12;
+
+      el.innerHTML = floatingShapes[shapeKey](color.fill);
+      el.style.cssText = `
+        width: ${size}px;
+        height: ${size * (shapeKey === 'cork' ? 1.6 : 2.2)}px;
+        left: ${5 + Math.random() * 90}%;
+        top: ${20 + Math.random() * 70}%;
+        --drift-x: ${driftX}px;
+        --drift-y: ${driftY}px;
+        --rot-start: ${rotStart}deg;
+        --rot-end: ${rotEnd}deg;
+        --el-opacity: ${opacity};
+        animation-duration: ${dur}s;
+        animation-delay: ${Math.random() * dur}s;
+      `;
+
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), (dur * 2) * 1000);
+    }
+
+    // Spawn initial floating elements
+    for (let i = 0; i < 12; i++) spawnFloatingElement();
+    // Keep spawning
+    setInterval(spawnFloatingElement, 2500);
 
     // ─── Ambient particles ────────────────────────────────────
     function spawnParticle() {
